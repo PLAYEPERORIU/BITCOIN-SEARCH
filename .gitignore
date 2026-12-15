@@ -1,6 +1,5 @@
 node_modules/
 dist/
-.arena/
 .env.local
 .env.*.local
 .data/
