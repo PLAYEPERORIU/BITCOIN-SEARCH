@@ -1,20 +1,20 @@
 # BITCOIN SEARCH
 
-**Always-on Bitcoin market intelligence and explainable exit signals.**
+**Always-on Bitcoin market intelligence and explainable BUY and SELL signals.**
 
-BITCOIN SEARCH combines keyless Bitcoin quotes from CoinMarketCap's public web data endpoint with NVIDIA Nemotron reasoning. A server-side agent monitors BTC/USD in the background, evaluates potential exit conditions at 10, 20, or 30 checks per minute, and sends confirmed sell alerts to a real-time dashboard.
+BITCOIN SEARCH combines keyless Bitcoin quotes from CoinMarketCap's public web data endpoint with NVIDIA Nemotron reasoning. A server-side agent monitors BTC/USD in the background, evaluates both potential entry and exit conditions at 10, 20, or 30 checks per minute, and sends confirmed BUY and SELL alerts to a real-time dashboard.
 
 > **Important:** This application provides informational signals only. It does not predict the future, guarantee profits, or place trades. AI output can be wrong. This is not financial advice.
 
 ## Highlights
 
 - **CoinMarketCap without an API key** — live BTC/USD quotes and cached historical charts for Bitcoin asset ID `1`.
-- **NVIDIA Nemotron analysis** — structured `HOLD`, `WATCH`, and `SELL` decisions with an exit-risk score, confidence, evidence factors, and invalidation criteria.
+- **Two-sided NVIDIA Nemotron analysis** — structured `BUY`, `HOLD`, `WATCH`, and `SELL` decisions with independent entry-strength and exit-risk scores, confidence, evidence factors, and invalidation criteria.
 - **True background scheduling** — the Node.js agent continues running when the browser tab is closed, as long as the server process stays online.
 - **Three rate-limited modes** — Low (`10 rpm`), Medium (`20 rpm`), and High (`30 rpm`) with a rolling 60-second limit and bounded concurrency.
-- **Noise-resistant alerts** — configurable sell threshold, consecutive confirmations, and alert cooldown.
+- **Noise-resistant BUY and SELL alerts** — independent buy/sell thresholds, consecutive matching confirmations, and separate per-side cooldowns.
 - **Real-time terminal UI** — Server-Sent Events, interactive charts, decision history, provider health, agent logs, and CSV exports.
-- **Browser and sound notifications** — native notifications and an optional audio tone for confirmed live sell signals.
+- **Browser and sound notifications** — native notifications plus distinct ascending BUY and descending SELL audio tones.
 - **Safe credential handling** — the NVIDIA key is never written to the public `.env`, returned by the API, or stored in browser storage.
 - **Honest offline preview** — clearly labeled simulated data when CoinMarketCap is unreachable in development; demo insights never call Nemotron or trigger live alerts.
 
@@ -118,12 +118,12 @@ flowchart LR
     B --> C[Market context builder]
     C --> D[NVIDIA Nemotron]
     D --> E[Strict JSON validation]
-    E --> F{SELL and score ≥ threshold?}
+    E --> F{BUY or SELL score ≥ its threshold?}
     F -->|No| G[Record HOLD / WATCH]
-    F -->|Yes| H{Consecutive confirmations met?}
-    H -->|No| I[Pending confirmation]
-    H -->|Yes| J{Cooldown elapsed?}
-    J -->|Yes| K[Dashboard + browser + sound alert]
+    F -->|Yes| H{Matching side confirmed consecutively?}
+    H -->|No| I[Pending BUY or SELL confirmation]
+    H -->|Yes| J{That side's cooldown elapsed?}
+    J -->|Yes| K[BUY or SELL dashboard + browser + sound alert]
     G --> L[SSE real-time state]
     I --> L
     K --> L
@@ -131,16 +131,20 @@ flowchart LR
 
 Default alert rules:
 
+- **Buy setup threshold:** `75 / 100`
 - **Sell score threshold:** `75 / 100`
-- **Confirmations:** `2` consecutive qualifying decisions
-- **Cooldown:** `15` minutes
+- **Confirmations:** `2` consecutive qualifying decisions on the same side
+- **Cooldown:** `15` minutes per side, tracked independently for BUY and SELL
 - **Profile:** `balanced` (`protective` and `patient` are also available)
 
 Signal meanings:
 
-- **HOLD** — no credible, confirmed exit setup in the supplied observations.
-- **WATCH** — exit risk is elevated, but evidence is incomplete or unconfirmed.
-- **SELL** — the model's exit-risk evidence meets the configured threshold. The app still requires the configured consecutive confirmations before creating an alert. It never submits an order.
+- **BUY** — the entry-setup score meets its threshold and multiple bullish conditions align without unacceptable chase/range risk.
+- **HOLD** — neither entry nor exit evidence provides a credible, confirmed setup.
+- **WATCH** — a setup is developing, observations are insufficient, or bullish and bearish evidence conflicts.
+- **SELL** — the exit-risk score meets its threshold and multiple bearish conditions support an exit.
+
+`buyScore` and `sellScore` are independent evidence scores, not probabilities, and do not need to sum to 100. Threshold-inconsistent or conflicting model actions are normalized to `WATCH`. Both BUY and SELL alerts require consecutive confirmations; a BUY cooldown can never suppress a SELL alert, and vice versa. The app never submits an order.
 
 ## CoinMarketCap endpoint note
 
@@ -158,7 +162,7 @@ Development enables `DEMO_FALLBACK=true` so the interface remains reviewable in 
 - Every simulated surface is labeled **DEMO**, **SIMULATED**, or **Preview mode**.
 - Prices and decisions are explicitly synthetic.
 - NVIDIA is not called with simulated data.
-- Simulated decisions can never create a live sell alert.
+- Simulated decisions can never create a live BUY or SELL alert.
 - The agent retries CoinMarketCap every 60 seconds and replaces demo state when live data succeeds.
 
 Set `DEMO_FALLBACK=false` to disable this behavior. The supplied Dockerfile disables it by default.
@@ -179,9 +183,10 @@ Set `DEMO_FALLBACK=false` to disable this behavior. The supplied Dockerfile disa
 | `AUTOSTART_MONITOR` | `true` | Start background checks with the server |
 | `MAX_CONCURRENT_REQUESTS` | `8` | Maximum in-flight cycles; bounded from 1 to 8 |
 | `REQUEST_TIMEOUT_MS` | `35000` | Nemotron request timeout |
+| `BUY_SCORE_THRESHOLD` | `75` | Entry-strength alert threshold, 50–95 |
 | `SELL_SCORE_THRESHOLD` | `75` | Exit-risk alert threshold, 50–95 |
-| `SELL_CONFIRMATIONS_REQUIRED` | `2` | Consecutive qualifying checks, 1–5 |
-| `ALERT_COOLDOWN_MINUTES` | `15` | Minimum time between sell alerts |
+| `SIGNAL_CONFIRMATIONS_REQUIRED` | `2` | Consecutive matching-side checks, 1–5 |
+| `ALERT_COOLDOWN_MINUTES` | `15` | Minimum time between alerts on each independent side |
 | `RISK_PROFILE` | `balanced` | `protective`, `balanced`, or `patient` |
 | `DEMO_FALLBACK` | `true` in `.env` | Clearly labeled development preview on connection failure |
 | `HOST` / `PORT` | `0.0.0.0` / `3000` | HTTP bind address |
@@ -228,7 +233,7 @@ docker run --rm -p 3000:3000 \
 | `POST` | `/api/feed/retry` | Retry the live CoinMarketCap connection |
 | `POST` | `/api/settings/nvidia` | Store a session key/model in server memory |
 | `DELETE` | `/api/settings/nvidia` | Disconnect the active runtime key |
-| `PATCH` | `/api/settings` | Update threshold, confirmations, cooldown, or profile |
+| `PATCH` | `/api/settings` | Update BUY/SELL thresholds, confirmations, cooldown, or profile |
 | `GET` | `/api/history?range=1H\|1D\|7D` | BTC/USD chart points |
 | `POST` | `/api/alerts/read` | Mark all current alerts as read |
 

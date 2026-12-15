@@ -2,7 +2,7 @@ import { ArrowDownRight, ArrowUpRight, Check, Copy, Minus, ShieldAlert, X } from
 import { useEffect, useState } from 'react';
 import { cn, formatFullDate, formatNumber, formatUsd } from '../lib/format';
 import type { Analysis } from '../types';
-import { ScoreRing, SignalBadge } from './ui';
+import { DualScoreRings, SignalBadge } from './ui';
 
 export function AnalysisModal({ analysis, onClose }: { analysis: Analysis | null; onClose: () => void }) {
   const [copied, setCopied] = useState(false);
@@ -20,7 +20,7 @@ export function AnalysisModal({ analysis, onClose }: { analysis: Analysis | null
 
   if (!analysis) return null;
   const copy = async () => {
-    const text = `BITCOIN SEARCH — ${analysis.action} (${analysis.sellScore}/100)\n${analysis.headline}\n\n${analysis.summary}\n\nBTC: ${formatUsd(analysis.price)}\nObserved: ${formatFullDate(analysis.marketTimestamp)}`;
+    const text = `BITCOIN SEARCH — ${analysis.action}\nBuy setup: ${analysis.buyScore}/100 · Exit risk: ${analysis.sellScore}/100\n${analysis.headline}\n\n${analysis.summary}\n\nBTC: ${formatUsd(analysis.price)}\nObserved: ${formatFullDate(analysis.marketTimestamp)}`;
     await navigator.clipboard.writeText(text);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
@@ -36,8 +36,8 @@ export function AnalysisModal({ analysis, onClose }: { analysis: Analysis | null
         </div>
         <div className="analysis-modal-body">
           {analysis.isDemo && <div className="demo-modal-note">SIMULATED PREVIEW — This example did not call NVIDIA Nemotron and is not a live market recommendation.</div>}
-          <div className="analysis-verdict-block">
-            <ScoreRing score={analysis.sellScore} action={analysis.action} size={126} />
+          <div className="analysis-verdict-block dual-analysis-verdict">
+            <DualScoreRings buyScore={analysis.buyScore} sellScore={analysis.sellScore} size={92} />
             <div>
               <SignalBadge action={analysis.action} />
               <h3>{analysis.headline}</h3>

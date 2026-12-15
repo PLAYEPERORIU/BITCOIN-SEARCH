@@ -11,6 +11,7 @@ import {
   Settings,
   Sparkles,
   Terminal,
+  TrendingUp,
   X,
 } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -166,7 +167,7 @@ export function Shell({ children, page, onNavigate, state, connected, now, onOpe
               {notificationsOpen && (
                 <div className="notification-popover">
                   <div className="popover-header">
-                    <div><BellRing size={16} /><strong>Sell alerts</strong></div>
+                    <div><BellRing size={16} /><strong>Buy & sell alerts</strong></div>
                     {Boolean(state?.unreadAlerts) && (
                       <button type="button" onClick={() => api.markAlertsRead().catch(() => {})}>Mark read</button>
                     )}
@@ -174,17 +175,17 @@ export function Shell({ children, page, onNavigate, state, connected, now, onOpe
                   <div className="notification-list">
                     {state?.alerts.length ? state.alerts.slice(0, 5).map((alert) => (
                       <button type="button" className="notification-item" key={alert.id} onClick={() => { navigate('signals'); setNotificationsOpen(false); }}>
-                        <span className="alert-icon"><Radar size={16} /></span>
+                        <span className={cn('alert-icon', alert.side === 'BUY' && 'alert-icon-buy')}>{alert.side === 'BUY' ? <TrendingUp size={16} /> : <Radar size={16} />}</span>
                         <span>
                           <strong>{alert.message}</strong>
-                          <small>{formatUsd(alert.price)} · Risk {alert.sellScore}/100 · {timeAgo(alert.createdAt, now)}</small>
+                          <small>{alert.side} · {formatUsd(alert.price)} · Score {alert.score}/100 · {timeAgo(alert.createdAt, now)}</small>
                         </span>
                       </button>
                     )) : (
                       <div className="notification-empty">
                         <span><Activity size={20} /></span>
-                        <strong>No sell alerts yet</strong>
-                        <p>Nemotron will notify you here when your exit rules are confirmed.</p>
+                        <strong>No trade alerts yet</strong>
+                        <p>Nemotron will notify you here when your BUY or SELL rules are confirmed.</p>
                       </div>
                     )}
                   </div>

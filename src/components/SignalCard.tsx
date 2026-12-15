@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import { cn, formatUsd, timeAgo } from '../lib/format';
 import type { AgentState } from '../types';
-import { ScoreRing, SignalBadge, Skeleton } from './ui';
+import { DualScoreRings, SignalBadge, Skeleton } from './ui';
 
 export function SignalCard({ state, now, onOpenAnalysis, onOpenSettings }: {
   state: AgentState;
@@ -28,14 +28,14 @@ export function SignalCard({ state, now, onOpenAnalysis, onOpenSettings }: {
       <div className="signal-card-header">
         <div className="signal-card-title">
           <span className="ai-icon"><Sparkles size={16} /></span>
-          <div><h2>Nemotron signal</h2><span>Autonomous exit monitor</span></div>
+          <div><h2>Nemotron signal</h2><span>Autonomous entry & exit monitor</span></div>
         </div>
         {thinking ? (
           <span className="thinking-pill"><LoaderCircle size={12} className="spin" /> Thinking</span>
         ) : state.isDemo ? (
           <span className="demo-mini-badge">SIMULATED</span>
         ) : (
-          <span className="ai-model-pill">AI</span>
+          <span className="ai-model-pill">DUAL AI</span>
         )}
       </div>
 
@@ -53,8 +53,8 @@ export function SignalCard({ state, now, onOpenAnalysis, onOpenSettings }: {
             <SignalBadge action="HOLD" />
             <h3>{state.running ? 'Live AI needs your NVIDIA key' : 'Signal monitoring is paused'}</h3>
             <p>{state.running
-              ? 'Bitcoin prices are being tracked. Connect Nemotron to turn each market snapshot into an explainable exit assessment.'
-              : 'Resume the background agent to begin evaluating potential Bitcoin exit conditions.'}</p>
+              ? 'Bitcoin prices are being tracked. Connect Nemotron to turn each market snapshot into an explainable BUY or SELL assessment.'
+              : 'Resume the background agent to begin evaluating potential Bitcoin entry and exit conditions.'}</p>
             {state.running && (
               <button type="button" className="button button-primary" onClick={onOpenSettings}><KeyRound size={15} /> Connect Nemotron</button>
             )}
@@ -63,24 +63,29 @@ export function SignalCard({ state, now, onOpenAnalysis, onOpenSettings }: {
         )
       ) : (
         <>
-          <div className="signal-hero">
-            <ScoreRing score={analysis.sellScore} action={analysis.action} size={114} />
-            <div className="signal-verdict">
-              <span className="exit-risk-label">CURRENT EXIT RISK</span>
-              <SignalBadge action={analysis.action} />
-              <h3>{analysis.headline}</h3>
-              <div className="confidence-line">
-                <span>Confidence</span>
-                <div><i style={{ width: `${analysis.confidence}%` }} /></div>
-                <strong>{analysis.confidence}%</strong>
-              </div>
+          <div className="dual-score-panel">
+            <DualScoreRings
+              buyScore={analysis.buyScore}
+              sellScore={analysis.sellScore}
+              size={88}
+              buyThreshold={state.settings.buyThreshold}
+              sellThreshold={state.settings.sellThreshold}
+            />
+          </div>
+          <div className="signal-decision-block">
+            <div className="decision-badge-row"><SignalBadge action={analysis.action} /><span>NEMOTRON VERDICT</span></div>
+            <h3>{analysis.headline}</h3>
+            <div className="confidence-line">
+              <span>Confidence</span>
+              <div><i style={{ width: `${analysis.confidence}%` }} /></div>
+              <strong>{analysis.confidence}%</strong>
             </div>
           </div>
           <p className="signal-summary">{analysis.summary}</p>
-          {state.pendingConfirmations > 0 && (
-            <div className="confirmation-notice">
+          {state.pendingConfirmations > 0 && state.pendingSignalSide && (
+            <div className={cn('confirmation-notice', state.pendingSignalSide === 'BUY' && 'buy-confirmation')}>
               <ShieldCheck size={15} />
-              <span>Exit confirmation {state.pendingConfirmations} of {state.settings.confirmationsRequired}</span>
+              <span>{state.pendingSignalSide} confirmation {state.pendingConfirmations} of {state.settings.confirmationsRequired}</span>
             </div>
           )}
           <div className="factor-list">

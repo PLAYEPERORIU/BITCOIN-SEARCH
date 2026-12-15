@@ -61,6 +61,7 @@ test('initializes one quote without duplicate AI calls and derives 24h bounds', 
       marketTimestamp: quote.timestamp,
       price: quote.price,
       action: 'HOLD',
+      buyScore: 60,
       sellScore: 20,
       confidence: 80,
       headline: 'No exit signal',
@@ -76,6 +77,41 @@ test('initializes one quote without duplicate AI calls and derives 24h bounds', 
   await agent.executeCycle();
   assert.equal(agent.stats.totalAiRequests, 1);
   assert.equal(receivedQuote.high24h, 99_200);
+  agent.stop();
+});
+
+test('emits both confirmed BUY and SELL alerts through the full agent pipeline', async () => {
+  const { agent } = makeAgent();
+  agent.running = true;
+  await agent.initialize();
+  const emitted = [];
+  agent.on('alert', (alert) => emitted.push(alert));
+  const decisions = ['BUY', 'BUY', 'SELL', 'SELL'];
+  agent.nvidia.analyze = async ({ quote, sequence }) => {
+    const action = decisions[sequence - 1];
+    return {
+      id: `dual-${sequence}`,
+      sequence,
+      createdAt: new Date().toISOString(),
+      marketTimestamp: quote.timestamp,
+      price: quote.price,
+      action,
+      buyScore: action === 'BUY' ? 86 : 20,
+      sellScore: action === 'SELL' ? 84 : 18,
+      confidence: 88,
+      headline: action === 'BUY' ? 'Bullish setup confirmed' : 'Bearish exit confirmed',
+      summary: 'Integration test decision',
+      factors: [],
+      invalidation: 'New evidence',
+      latencyMs: 1,
+      tokens: 10,
+      model: 'test',
+      isDemo: false,
+    };
+  };
+  for (let index = 0; index < 4; index += 1) await agent.executeCycle();
+  assert.deepEqual(emitted.map((alert) => alert.side), ['BUY', 'SELL']);
+  assert.deepEqual(agent.getState().alerts.map((alert) => alert.side), ['SELL', 'BUY']);
   agent.stop();
 });
 

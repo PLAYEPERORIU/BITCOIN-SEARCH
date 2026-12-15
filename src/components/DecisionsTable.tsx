@@ -3,7 +3,16 @@ import { cn, formatClock, formatUsd, timeAgo } from '../lib/format';
 import type { Analysis, SignalAction } from '../types';
 import { SignalBadge } from './ui';
 
-export function DecisionsTable({ analyses, now, onSelect, limit, compact = false, emptyMessage = 'Nemotron decisions will appear here after the first live analysis.' }: {
+function DualScoreCell({ buyScore, sellScore }: { buyScore: number; sellScore: number }) {
+  return (
+    <div className="table-dual-score" aria-label={`Buy score ${buyScore}, sell score ${sellScore}`}>
+      <span className="table-buy-score"><b>B</b><i><em style={{ width: `${buyScore}%` }} /></i><strong>{buyScore}</strong></span>
+      <span className="table-sell-score"><b>S</b><i><em style={{ width: `${sellScore}%` }} /></i><strong>{sellScore}</strong></span>
+    </div>
+  );
+}
+
+export function DecisionsTable({ analyses, now, onSelect, limit, compact = false, emptyMessage = 'Nemotron BUY, HOLD, WATCH, and SELL decisions will appear here after the first live analysis.' }: {
   analyses: Analysis[];
   now: number;
   onSelect: (analysis: Analysis) => void;
@@ -22,7 +31,7 @@ export function DecisionsTable({ analyses, now, onSelect, limit, compact = false
               <th>BTC price</th>
               <th>Decision</th>
               {!compact && <th className="rationale-column">Assessment</th>}
-              <th>Exit risk</th>
+              <th>Buy / Sell</th>
               <th className="confidence-column">Confidence</th>
               <th aria-label="Open details" />
             </tr>
@@ -34,12 +43,7 @@ export function DecisionsTable({ analyses, now, onSelect, limit, compact = false
                 <td><span className="mono-price">{formatUsd(analysis.price)}</span></td>
                 <td><SignalBadge action={analysis.action} size="small" /></td>
                 {!compact && <td className="rationale-column"><span className="rationale-text">{analysis.headline}</span></td>}
-                <td>
-                  <div className={cn('table-risk', `risk-${analysis.action.toLowerCase()}`)}>
-                    <div><i style={{ width: `${analysis.sellScore}%` }} /></div>
-                    <strong>{analysis.sellScore}</strong>
-                  </div>
-                </td>
+                <td><DualScoreCell buyScore={analysis.buyScore} sellScore={analysis.sellScore} /></td>
                 <td className="confidence-column"><span className="confidence-value">{analysis.confidence}%</span></td>
                 <td><button type="button" className="row-open" aria-label={`Open ${analysis.action} analysis from ${formatClock(analysis.createdAt)}`} onClick={(event) => { event.stopPropagation(); onSelect(analysis); }}><ChevronRight size={16} /></button></td>
               </tr>

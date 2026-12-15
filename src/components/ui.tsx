@@ -1,4 +1,4 @@
-import { Bitcoin, Check, Eye, TriangleAlert } from 'lucide-react';
+import { Bitcoin, Check, Eye, TrendingDown, TrendingUp } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { cn } from '../lib/format';
 import type { SignalAction } from '../types';
@@ -18,10 +18,10 @@ export function Brand({ compact = false }: { compact?: boolean }) {
 }
 
 export function SignalBadge({ action, size = 'normal' }: { action: SignalAction; size?: 'small' | 'normal' }) {
-  const Icon = action === 'HOLD' ? Check : action === 'WATCH' ? Eye : TriangleAlert;
+  const Icon = action === 'BUY' ? TrendingUp : action === 'SELL' ? TrendingDown : action === 'WATCH' ? Eye : Check;
   return (
     <span className={cn('signal-badge', `signal-${action.toLowerCase()}`, size === 'small' && 'signal-badge-small')}>
-      <Icon size={size === 'small' ? 11 : 13} className={action === 'WATCH' ? 'watch-icon' : ''} />
+      <Icon size={size === 'small' ? 11 : 13} />
       {action}
     </span>
   );
@@ -61,13 +61,19 @@ export function StatusDot({ status, pulse = false }: { status: string; pulse?: b
   return <span className={cn('status-dot', `dot-${tone}`, pulse && 'dot-pulse')} aria-hidden="true" />;
 }
 
-export function ScoreRing({ score, action, size = 118 }: { score: number; action: SignalAction; size?: number }) {
+export function ScoreRing({ score, action = 'HOLD', tone, size = 118, ariaLabel = 'Signal score' }: {
+  score: number;
+  action?: SignalAction;
+  tone?: 'buy' | 'sell';
+  size?: number;
+  ariaLabel?: string;
+}) {
   const radius = 45;
   const circumference = 2 * Math.PI * radius;
   const progress = Math.min(100, Math.max(0, score));
   return (
-    <div className={cn('score-ring', `ring-${action.toLowerCase()}`)} style={{ width: size, height: size }}>
-      <svg viewBox="0 0 108 108" role="img" aria-label={`Exit risk ${score} out of 100`}>
+    <div className={cn('score-ring', `ring-${tone || action.toLowerCase()}`)} style={{ width: size, height: size }}>
+      <svg viewBox="0 0 108 108" role="img" aria-label={`${ariaLabel} ${score} out of 100`}>
         <circle className="score-ring-track" cx="54" cy="54" r={radius} />
         <circle
           className="score-ring-value"
@@ -81,6 +87,28 @@ export function ScoreRing({ score, action, size = 118 }: { score: number; action
       <div className="score-ring-label">
         <strong>{score}</strong>
         <span>/ 100</span>
+      </div>
+    </div>
+  );
+}
+
+export function DualScoreRings({ buyScore, sellScore, size = 92, buyThreshold, sellThreshold }: {
+  buyScore: number;
+  sellScore: number;
+  size?: number;
+  buyThreshold?: number;
+  sellThreshold?: number;
+}) {
+  return (
+    <div className="dual-score-rings">
+      <div className="dual-score-item buy-score-item">
+        <ScoreRing score={buyScore} tone="buy" size={size} ariaLabel="Buy setup score" />
+        <div><span>BUY SETUP</span>{buyThreshold !== undefined && <small>Alert ≥ {buyThreshold}</small>}</div>
+      </div>
+      <div className="dual-score-divider" />
+      <div className="dual-score-item sell-score-item">
+        <ScoreRing score={sellScore} tone="sell" size={size} ariaLabel="Exit risk score" />
+        <div><span>EXIT RISK</span>{sellThreshold !== undefined && <small>Alert ≥ {sellThreshold}</small>}</div>
       </div>
     </div>
   );

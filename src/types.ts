@@ -1,5 +1,6 @@
 export type MonitoringMode = 'low' | 'medium' | 'high';
-export type SignalAction = 'HOLD' | 'WATCH' | 'SELL';
+export type SignalAction = 'BUY' | 'HOLD' | 'WATCH' | 'SELL';
+export type AlertSide = 'BUY' | 'SELL';
 export type ChartRange = '1H' | '1D' | '7D';
 export type PageId = 'overview' | 'signals' | 'history' | 'logs';
 
@@ -44,6 +45,7 @@ export interface Analysis {
   marketTimestamp: number;
   price: number;
   action: SignalAction;
+  buyScore: number;
   sellScore: number;
   confidence: number;
   headline: string;
@@ -64,13 +66,16 @@ export interface AgentEvent {
   message: string;
 }
 
-export interface SellAlert {
+export interface SignalAlert {
   id: string;
+  side: AlertSide;
   createdAt: string;
   title: string;
   message: string;
   summary: string;
   price: number;
+  score: number;
+  buyScore: number;
   sellScore: number;
   confidence: number;
   analysisId: string;
@@ -78,6 +83,7 @@ export interface SellAlert {
 }
 
 export interface AgentSettings {
+  buyThreshold: number;
   sellThreshold: number;
   confirmationsRequired: number;
   cooldownMinutes: number;
@@ -97,9 +103,10 @@ export interface AgentState {
   currentAnalysis: Analysis | null;
   analyses: Analysis[];
   events: AgentEvent[];
-  alerts: SellAlert[];
+  alerts: SignalAlert[];
   unreadAlerts: number;
   pendingConfirmations: number;
+  pendingSignalSide: AlertSide | null;
   settings: AgentSettings;
   nvidia: {
     configured: boolean;

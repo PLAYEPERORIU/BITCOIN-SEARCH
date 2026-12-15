@@ -235,7 +235,7 @@ export class BitcoinSearchAgent extends EventEmitter {
     this.providers.nvidia.error = null;
     this.runDemoCycle();
     if (firstActivation) {
-      this.log('warning', 'Simulated preview enabled', 'CoinMarketCap is unreachable from this server. All prices and insights are labeled DEMO; no live sell alerts will fire.');
+      this.log('warning', 'Simulated preview enabled', 'CoinMarketCap is unreachable from this server. All prices and insights are labeled DEMO; no live buy or sell alerts will fire.');
     }
   }
 
@@ -360,7 +360,8 @@ export class BitcoinSearchAgent extends EventEmitter {
         if (result.triggered && result.alert) {
           this.alerts.unshift(result.alert);
           this.alerts = this.alerts.slice(0, 30);
-          this.log('signal', 'Potential exit signal confirmed', `${result.alert.title} at $${quote.price.toLocaleString('en-US')} · score ${analysis.sellScore}/100.`);
+          const sideLabel = result.alert.side === 'BUY' ? 'entry' : 'exit';
+          this.log('signal', `Potential ${sideLabel} signal confirmed`, `${result.alert.title} at $${quote.price.toLocaleString('en-US')} · ${result.alert.side} score ${result.alert.score}/100.`);
           this.emit('alert', result.alert);
         }
       } catch (error) {
@@ -458,6 +459,9 @@ export class BitcoinSearchAgent extends EventEmitter {
   }
 
   updateSettings(patch) {
+    if (patch.buyThreshold !== undefined) {
+      this.settings.buyThreshold = clamp(Math.round(Number(patch.buyThreshold) || 75), 50, 95);
+    }
     if (patch.sellThreshold !== undefined) {
       this.settings.sellThreshold = clamp(Math.round(Number(patch.sellThreshold) || 75), 50, 95);
     }
@@ -471,7 +475,7 @@ export class BitcoinSearchAgent extends EventEmitter {
       this.settings.riskProfile = patch.riskProfile;
     }
     this.alertEngine.reset();
-    this.log('info', 'Signal rules updated', `Sell threshold ${this.settings.sellThreshold}/100 · ${this.settings.confirmationsRequired} confirmation${this.settings.confirmationsRequired > 1 ? 's' : ''} required.`);
+    this.log('info', 'Signal rules updated', `Buy ${this.settings.buyThreshold}/100 · Sell ${this.settings.sellThreshold}/100 · ${this.settings.confirmationsRequired} confirmation${this.settings.confirmationsRequired > 1 ? 's' : ''} required.`);
     this.emitState();
   }
 
@@ -601,6 +605,7 @@ export class BitcoinSearchAgent extends EventEmitter {
       alerts: this.alerts,
       unreadAlerts: this.alerts.filter((alert) => !alert.read).length,
       pendingConfirmations: this.alertEngine.streak,
+      pendingSignalSide: this.alertEngine.streakSide,
       settings: { ...this.settings },
       nvidia: {
         configured: Boolean(this.apiKey),

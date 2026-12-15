@@ -17,12 +17,24 @@ function extractJson(content) {
 }
 
 export function normalizeAnalysis(raw, context) {
-  const action = String(raw?.action || '').toUpperCase();
-  if (!['HOLD', 'WATCH', 'SELL'].includes(action)) {
+  const requestedAction = String(raw?.action || '').toUpperCase();
+  let action = requestedAction;
+  if (!['BUY', 'HOLD', 'WATCH', 'SELL'].includes(action)) {
     throw new Error('Nemotron returned an invalid signal action.');
   }
-  if (!Number.isFinite(Number(raw?.sellScore))) {
-    throw new Error('Nemotron returned an invalid sell score.');
+  if (!Number.isFinite(Number(raw?.buyScore)) || !Number.isFinite(Number(raw?.sellScore))) {
+    throw new Error('Nemotron returned an invalid buy or sell score.');
+  }
+
+  const buyScore = Math.round(clamp(raw.buyScore));
+  const sellScore = Math.round(clamp(raw.sellScore));
+  const buyThreshold = context.buyThreshold ?? 75;
+  const sellThreshold = context.sellThreshold ?? 75;
+  const conflictingSignals = buyScore >= buyThreshold && sellScore >= sellThreshold;
+  if (conflictingSignals
+    || (action === 'BUY' && buyScore < buyThreshold)
+    || (action === 'SELL' && sellScore < sellThreshold)) {
+    action = 'WATCH';
   }
 
   const allowedSentiments = ['bullish', 'bearish', 'neutral'];
@@ -34,6 +46,13 @@ export function normalizeAnalysis(raw, context) {
       }))
     : [];
 
+  const fallbackHeadlines = {
+    BUY: 'Entry conditions detected',
+    SELL: 'Exit conditions detected',
+    WATCH: 'Market setup is developing',
+    HOLD: 'No confirmed entry or exit',
+  };
+
   return {
     id: context.id,
     sequence: context.sequence,
@@ -41,10 +60,13 @@ export function normalizeAnalysis(raw, context) {
     marketTimestamp: context.quote.timestamp,
     price: context.quote.price,
     action,
-    sellScore: Math.round(clamp(raw.sellScore)),
+    buyScore,
+    sellScore,
     confidence: Math.round(clamp(raw.confidence ?? 50)),
-    headline: cleanText(raw.headline, action === 'SELL' ? 'Exit conditions detected' : action === 'WATCH' ? 'Exit risk is increasing' : 'No confirmed exit signal', 110),
-    summary: cleanText(raw.summary, 'Nemotron assessed the latest Bitcoin market snapshot.', 520),
+    headline: action !== requestedAction
+      ? fallbackHeadlines[action]
+      : cleanText(raw.headline, fallbackHeadlines[action], 110),
+    summary: cleanText(raw.summary, 'Nemotron assessed both entry and exit conditions in the latest Bitcoin market snapshot.', 520),
     factors,
     invalidation: cleanText(raw.invalidation, 'Reassess when new market data arrives.', 220),
     latencyMs: context.latencyMs,
@@ -55,9 +77,9 @@ export function normalizeAnalysis(raw, context) {
 }
 
 const PROFILE_INSTRUCTIONS = {
-  protective: 'Prioritize capital preservation. React to credible bearish confirmation early, while still requiring evidence.',
-  balanced: 'Balance exit responsiveness against normal Bitcoin volatility. Avoid reacting to a single noisy tick.',
-  patient: 'Tolerate normal pullbacks and require stronger trend deterioration before issuing a SELL action.',
+  protective: 'Prioritize capital preservation. Require clear bullish confirmation for BUY entries, while reacting earlier to credible bearish exit evidence.',
+  balanced: 'Balance entry opportunity and exit responsiveness against normal Bitcoin volatility. Avoid reacting to a single noisy tick or chasing an extended move.',
+  patient: 'Tolerate normal pullbacks and require stronger trend alignment before issuing either a BUY or SELL action.',
 };
 
 export class NvidiaNemotronClient {
@@ -72,15 +94,21 @@ export class NvidiaNemotronClient {
     const recent = history.slice(-24).map((point) => ({ t: point.timestamp, price: Number(point.price.toFixed(2)) }));
     const firstRecent = recent[0]?.price || quote.price;
     const recentChangePercent = firstRecent ? ((quote.price - firstRecent) / firstRecent) * 100 : 0;
+    const rangePosition = quote.high24h > quote.low24h
+      ? ((quote.price - quote.low24h) / (quote.high24h - quote.low24h)) * 100
+      : null;
 
     const systemPrompt = `You are Nemotron, a cautious Bitcoin market-monitoring analyst inside BITCOIN SEARCH.
-Assess exit risk for an existing Bitcoin position using ONLY the market snapshot and recent observations supplied by the user.
+Assess BOTH potential entry (BUY) and exit (SELL) conditions for Bitcoin using ONLY the market snapshot and recent observations supplied by the user.
 You cannot predict the future, access external data, or place trades. Do not present speculation as certainty.
 ${PROFILE_INSTRUCTIONS[settings.riskProfile] || PROFILE_INSTRUCTIONS.balanced}
-The application alert threshold is ${settings.sellThreshold}/100. Use action SELL only when sellScore is at or above that threshold AND multiple bearish conditions support an exit. Use WATCH for elevated but unconfirmed risk. Use HOLD when no credible exit setup is present.
+The BUY alert threshold is ${settings.buyThreshold}/100 and the SELL alert threshold is ${settings.sellThreshold}/100.
+Use action BUY only when buyScore meets its threshold AND multiple bullish conditions align with acceptable chase/range risk. A price increase alone is not sufficient evidence.
+Use action SELL only when sellScore meets its threshold AND multiple bearish conditions support an exit.
+Use WATCH when an entry or exit setup is developing, evidence conflicts, or data is insufficient. Use HOLD when neither side has a credible setup.
 Respond with one raw JSON object and no markdown using this exact shape:
-{"action":"HOLD|WATCH|SELL","sellScore":0,"confidence":0,"headline":"short decision headline","summary":"two concise evidence-based sentences","factors":[{"name":"Momentum","sentiment":"bullish|bearish|neutral","detail":"specific evidence"}],"invalidation":"what would change this assessment"}
-sellScore measures exit risk (0 = minimal exit risk, 100 = strongest exit evidence), not the probability of a price move. Confidence reflects data sufficiency. Keep at most 4 factors.`;
+{"action":"BUY|HOLD|WATCH|SELL","buyScore":0,"sellScore":0,"confidence":0,"headline":"short decision headline","summary":"two concise evidence-based sentences covering both sides","factors":[{"name":"Momentum","sentiment":"bullish|bearish|neutral","detail":"specific evidence"}],"invalidation":"what would change this assessment"}
+buyScore measures entry-setup strength and sellScore measures exit risk; they are independent 0-100 evidence scores, not probabilities, and do not need to sum to 100. Confidence reflects data sufficiency. Keep at most 4 factors.`;
 
     const marketPayload = {
       asset: 'BTC/USD',
@@ -93,6 +121,7 @@ sellScore measures exit risk (0 = minimal exit risk, 100 = strongest exit eviden
       volume24hUsd: quote.volume24h,
       high24h: quote.high24h,
       low24h: quote.low24h,
+      positionIn24hRangePercent: rangePosition === null ? null : Number(rangePosition.toFixed(2)),
       recentObservationChangePercent: Number(recentChangePercent.toFixed(4)),
       recentObservations: recent,
       source: 'CoinMarketCap public web quote',
@@ -141,6 +170,8 @@ sellScore measures exit risk (0 = minimal exit risk, 100 = strongest exit eviden
         id,
         sequence,
         quote,
+        buyThreshold: settings.buyThreshold,
+        sellThreshold: settings.sellThreshold,
         latencyMs: Date.now() - startedAt,
         tokens: payload?.usage?.total_tokens || 0,
         model: this.options.model,

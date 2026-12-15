@@ -79,8 +79,14 @@ export function createDemoAnalysis(quote, history, sequence) {
   const recent = history.slice(-8);
   const first = recent[0]?.price || quote.price;
   const momentum = ((quote.price - first) / first) * 100;
-  const sellScore = Math.max(14, Math.min(72, Math.round(31 - momentum * 85 - quote.change1h * 5)));
-  const action = sellScore >= 58 ? 'WATCH' : 'HOLD';
+  const rangePosition = quote.high24h > quote.low24h
+    ? ((quote.price - quote.low24h) / (quote.high24h - quote.low24h)) * 100
+    : 50;
+  const sellScore = Math.max(12, Math.min(72, Math.round(31 - momentum * 85 - quote.change1h * 5)));
+  const buyScore = Math.max(12, Math.min(74, Math.round(
+    58 + momentum * 95 + quote.change1h * 5 + quote.change24h * 0.8 - Math.max(0, rangePosition - 70) * 0.2,
+  )));
+  const action = sellScore >= 58 ? 'WATCH' : buyScore >= 70 ? 'WATCH' : 'HOLD';
   const constructive = momentum >= -0.015;
 
   return {
@@ -90,12 +96,17 @@ export function createDemoAnalysis(quote, history, sequence) {
     marketTimestamp: quote.timestamp,
     price: quote.price,
     action,
+    buyScore,
     sellScore,
     confidence: 82,
-    headline: action === 'WATCH' ? 'Momentum is cooling — keep watching' : 'No confirmed exit signal',
+    headline: sellScore >= 58
+      ? 'Momentum is cooling — keep watching'
+      : buyScore >= 70
+        ? 'Bullish setup is building'
+        : 'No confirmed entry or exit',
     summary: constructive
-      ? 'Short-term momentum remains constructive while price holds above the session mean. The agent is waiting for bearish confirmation before raising an exit signal.'
-      : 'Short-term momentum has softened, but there is not enough confirmation for an exit signal yet. The next checks will look for follow-through and rising downside pressure.',
+      ? 'Short-term momentum is constructive, but the entry setup has not reached its confirmation threshold. The agent is watching for stronger bullish alignment while monitoring downside risk.'
+      : 'Short-term momentum has softened, reducing the quality of new entries. The next checks will look for either a confirmed bearish exit setup or a credible stabilization before reconsidering an entry.',
     factors: [
       {
         name: 'Price momentum',
@@ -113,7 +124,7 @@ export function createDemoAnalysis(quote, history, sequence) {
         detail: 'Price remains inside the current 24h range',
       },
     ],
-    invalidation: 'A sustained break in short-term momentum with bearish follow-through would raise the exit score.',
+    invalidation: 'Stronger bullish alignment would raise the buy score; sustained downside follow-through would raise the sell score.',
     latencyMs: 0,
     tokens: 0,
     model: 'Simulated preview — Nemotron not called',

@@ -74,7 +74,7 @@ export function OverviewPage({ state, now, busy, error, onDismissError, history,
         <div>
           <div className="eyebrow"><span className="eyebrow-line" /> ALWAYS-ON BITCOIN INTELLIGENCE</div>
           <h1>Bitcoin, watched <span>around the clock.</span></h1>
-          <p>Live market data meets Nemotron reasoning — so a potential exit never goes unnoticed.</p>
+          <p>Live market data meets two-sided Nemotron reasoning — so potential entries and exits never go unnoticed.</p>
         </div>
         <div className="market-open-badge"><span className="market-open-icon"><Bitcoin size={17} /></span><div><span>BITCOIN MARKET</span><strong>Open 24 / 7</strong></div></div>
       </div>
@@ -82,7 +82,7 @@ export function OverviewPage({ state, now, busy, error, onDismissError, history,
       {state.isDemo && (
         <div className="demo-banner" role="status">
           <span className="demo-banner-icon"><FlaskConical size={18} /></span>
-          <div><strong>Preview mode — simulated market data</strong><span>CoinMarketCap is unreachable from this server. Prices and insights marked DEMO are illustrative; live sell alerts are disabled.</span></div>
+          <div><strong>Preview mode — simulated market data</strong><span>CoinMarketCap is unreachable from this server. Prices and insights marked DEMO are illustrative; live BUY and SELL alerts are disabled.</span></div>
           <button type="button" className="button button-demo" onClick={onRetryFeed} disabled={busy === 'retry' || state.reconnecting}>
             {busy === 'retry' || state.reconnecting ? <LoaderCircle size={14} className="spin" /> : <RefreshCw size={14} />} Retry live feed
           </button>

@@ -29,10 +29,39 @@ const models = [
 ];
 
 const profiles: Array<{ id: AgentSettings['riskProfile']; label: string; description: string }> = [
-  { id: 'protective', label: 'Protective', description: 'Earlier exit sensitivity' },
+  { id: 'protective', label: 'Protective', description: 'Safer entries, earlier exits' },
   { id: 'balanced', label: 'Balanced', description: 'Signal quality + speed' },
-  { id: 'patient', label: 'Patient', description: 'Tolerate normal pullbacks' },
+  { id: 'patient', label: 'Patient', description: 'Stronger trend alignment' },
 ];
+
+function ThresholdControl({ id, label, value, tone, onChange }: {
+  id: string;
+  label: string;
+  value: number;
+  tone: 'buy' | 'sell';
+  onChange: (value: number) => void;
+}) {
+  return (
+    <div className={cn('threshold-control', `threshold-${tone}`)}>
+      <div className="threshold-heading">
+        <label htmlFor={id}><i />{label}</label>
+        <strong>{value}<small>/100</small></strong>
+      </div>
+      <input
+        id={id}
+        className="range-input"
+        type="range"
+        min="50"
+        max="95"
+        step="1"
+        value={value}
+        style={{ '--range-progress': `${((value - 50) / 45) * 100}%` } as CSSProperties}
+        onChange={(event) => onChange(Number(event.target.value))}
+      />
+      <div className="range-labels"><span>More sensitive · 50</span><span>Stricter · 95</span></div>
+    </div>
+  );
+}
 
 export function SettingsDrawer({ open, state, busy, onClose, onConnect, onDisconnect, onSave, browserNotifications, soundEnabled, onBrowserNotifications, onSoundEnabled, onTestNotification }: {
   open: boolean;
@@ -63,7 +92,7 @@ export function SettingsDrawer({ open, state, busy, onClose, onConnect, onDiscon
       setLocalError(null);
       setSaved(false);
     }
-  }, [open, state?.settings.sellThreshold, state?.settings.confirmationsRequired, state?.settings.cooldownMinutes, state?.settings.riskProfile]);
+  }, [open, state?.settings.buyThreshold, state?.settings.sellThreshold, state?.settings.confirmationsRequired, state?.settings.cooldownMinutes, state?.settings.riskProfile]);
 
   useEffect(() => {
     if (!open) return;
@@ -173,20 +202,11 @@ export function SettingsDrawer({ open, state, busy, onClose, onConnect, onDiscon
           </section>
 
           <section className="settings-section">
-            <div className="settings-section-title"><span>02</span><div><h3>Exit signal rules</h3><p>Control when Nemotron alerts you.</p></div></div>
-            <div className="threshold-heading"><label htmlFor="sell-threshold">Sell score threshold</label><strong>{draft.sellThreshold}<small>/100</small></strong></div>
-            <input
-              id="sell-threshold"
-              className="range-input"
-              type="range"
-              min="50"
-              max="95"
-              step="1"
-              value={draft.sellThreshold}
-              style={{ '--range-progress': `${((draft.sellThreshold - 50) / 45) * 100}%` } as CSSProperties}
-              onChange={(event) => setDraft({ ...draft, sellThreshold: Number(event.target.value) })}
-            />
-            <div className="range-labels"><span>More sensitive · 50</span><span>Stricter · 95</span></div>
+            <div className="settings-section-title"><span>02</span><div><h3>Buy & sell signal rules</h3><p>Set independent entry and exit thresholds.</p></div></div>
+            <div className="dual-threshold-controls">
+              <ThresholdControl id="buy-threshold" label="Buy setup threshold" value={draft.buyThreshold} tone="buy" onChange={(buyThreshold) => setDraft({ ...draft, buyThreshold })} />
+              <ThresholdControl id="sell-threshold" label="Sell score threshold" value={draft.sellThreshold} tone="sell" onChange={(sellThreshold) => setDraft({ ...draft, sellThreshold })} />
+            </div>
             <span className="field-label">Analysis profile</span>
             <div className="profile-options">
               {profiles.map((profile) => (
@@ -207,7 +227,7 @@ export function SettingsDrawer({ open, state, busy, onClose, onConnect, onDiscon
                 </div>
               </div>
               <div className="rule-field">
-                <label htmlFor="cooldown">Alert cooldown</label>
+                <label htmlFor="cooldown">Cooldown per side</label>
                 <div className="select-wrap compact-select">
                   <select id="cooldown" value={draft.cooldownMinutes} onChange={(event) => setDraft({ ...draft, cooldownMinutes: Number(event.target.value) })}>
                     {[5, 15, 30, 60, 120].map((minutes) => <option key={minutes} value={minutes}>{minutes} minutes</option>)}
@@ -216,7 +236,7 @@ export function SettingsDrawer({ open, state, busy, onClose, onConnect, onDiscon
                 </div>
               </div>
             </div>
-            <p className="rule-explainer"><ShieldCheck size={14} /> A sell alert requires consecutive qualifying decisions, reducing one-tick false alarms.</p>
+            <p className="rule-explainer"><ShieldCheck size={14} /> BUY and SELL alerts each require consecutive matching decisions. Cooldowns are tracked independently.</p>
             <button type="button" className="button button-secondary save-rules-button" onClick={saveRules} disabled={busy === 'settings'}>
               {saved ? <Check size={15} /> : null}{busy === 'settings' ? 'Saving…' : saved ? 'Rules saved' : 'Save signal rules'}
             </button>
@@ -231,7 +251,7 @@ export function SettingsDrawer({ open, state, busy, onClose, onConnect, onDiscon
             </div>
             <div className="preference-row">
               <span className="preference-icon"><Volume2 size={17} /></span>
-              <div><strong>Alert sound</strong><span>Play a subtle tone on sell signals</span></div>
+              <div><strong>Alert sound</strong><span>Distinct tones for BUY and SELL signals</span></div>
               <Toggle checked={soundEnabled} onChange={onSoundEnabled} label="Alert sound" />
             </div>
             <button type="button" className="text-button test-notification" onClick={onTestNotification}>Send a test notification <ChevronRight size={14} /></button>

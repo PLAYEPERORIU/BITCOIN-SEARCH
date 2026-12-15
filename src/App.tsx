@@ -25,7 +25,7 @@ function readPreference(key: string, fallback: boolean) {
   }
 }
 
-function playAlertTone() {
+function playAlertTone(side: 'BUY' | 'SELL' | 'TEST' = 'TEST') {
   const AudioContextClass = window.AudioContext || (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
   if (!AudioContextClass) return;
   const context = new AudioContextClass();
@@ -34,7 +34,8 @@ function playAlertTone() {
   gain.gain.exponentialRampToValueAtTime(0.11, context.currentTime + 0.02);
   gain.gain.exponentialRampToValueAtTime(0.0001, context.currentTime + 0.65);
   gain.connect(context.destination);
-  [523.25, 659.25].forEach((frequency, index) => {
+  const notes = side === 'BUY' ? [523.25, 659.25, 783.99] : side === 'SELL' ? [659.25, 523.25, 392] : [523.25, 659.25];
+  notes.forEach((frequency, index) => {
     const oscillator = context.createOscillator();
     oscillator.type = 'sine';
     oscillator.frequency.value = frequency;
@@ -109,10 +110,11 @@ export default function App() {
 
   useEffect(() => {
     if (!liveAlert) return;
-    if (soundEnabled) playAlertTone();
+    if (soundEnabled) playAlertTone(liveAlert.side);
     if (browserNotifications && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
-      const notification = new Notification('BITCOIN SEARCH · Potential exit signal', {
-        body: `${liveAlert.message}\nBTC $${liveAlert.price.toLocaleString('en-US')} · Exit risk ${liveAlert.sellScore}/100`,
+      const isBuy = liveAlert.side === 'BUY';
+      const notification = new Notification(`BITCOIN SEARCH · Potential ${isBuy ? 'BUY entry' : 'SELL exit'} signal`, {
+        body: `${liveAlert.message}\nBTC $${liveAlert.price.toLocaleString('en-US')} · ${isBuy ? 'Buy setup' : 'Exit risk'} ${liveAlert.score}/100`,
         tag: liveAlert.id,
         icon: '/favicon.svg',
       });
@@ -130,12 +132,12 @@ export default function App() {
     playAlertTone();
     if (browserNotifications && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
       new Notification('BITCOIN SEARCH · Test notification', {
-        body: 'Notifications are ready. Live sell alerts require confirmed Nemotron analysis.',
+        body: 'Notifications are ready. Live BUY and SELL alerts require confirmed Nemotron analysis.',
         icon: '/favicon.svg',
       });
     } else {
       enableBrowserNotifications(true).then(() => {
-        new Notification('BITCOIN SEARCH · Notifications enabled', { body: 'Your browser is ready for confirmed exit alerts.', icon: '/favicon.svg' });
+        new Notification('BITCOIN SEARCH · Notifications enabled', { body: 'Your browser is ready for confirmed BUY and SELL alerts.', icon: '/favicon.svg' });
       }).catch((reason) => setError(reason.message));
     }
   };

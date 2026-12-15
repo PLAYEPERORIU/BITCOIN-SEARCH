@@ -72,12 +72,13 @@ export function LogsPage({ state, now, onOpenSettings }: { state: AgentState; no
         <div className="full-event-list">
           {events.length ? events.map((event) => {
             const Icon = icons[event.type] || Info;
+            const eventTone = event.type === 'signal' && event.title.toLowerCase().includes('entry') ? 'event-buy' : `event-${event.type}`;
             return (
               <div className="full-event-row" key={event.id}>
                 <time><strong>{formatClock(event.timestamp)}</strong><span>{timeAgo(event.timestamp, now)}</span></time>
-                <span className={cn('event-icon', `event-${event.type}`)}><Icon size={15} /></span>
+                <span className={cn('event-icon', eventTone)}><Icon size={15} /></span>
                 <div><strong>{event.title}</strong><p>{event.message}</p></div>
-                <span className={cn('event-type-label', `event-${event.type}`)}>{event.type}</span>
+                <span className={cn('event-type-label', eventTone)}>{event.type}</span>
               </div>
             );
           }) : <div className="table-empty"><Radar size={22} /><strong>No events match this filter</strong><p>New background events will appear here automatically.</p></div>}

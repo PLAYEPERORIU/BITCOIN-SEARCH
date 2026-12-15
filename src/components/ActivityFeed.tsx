@@ -38,9 +38,10 @@ export function ActivityFeed({ state, now, onViewAll, onOpenSettings, full = fal
       <div className="activity-timeline">
         {events.map((event: AgentEvent) => {
           const Icon = eventIcons[event.type] || Info;
+          const eventTone = event.type === 'signal' && event.title.toLowerCase().includes('entry') ? 'event-buy' : `event-${event.type}`;
           return (
             <div className="activity-event" key={event.id}>
-              <span className={cn('event-icon', `event-${event.type}`)}><Icon size={14} /></span>
+              <span className={cn('event-icon', eventTone)}><Icon size={14} /></span>
               <div>
                 <div className="event-title-row"><strong>{event.title}</strong><time>{timeAgo(event.timestamp, now)}</time></div>
                 <p>{event.message}</p>

@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../lib/api';
-import type { AgentSettings, AgentState, ChartRange, MarketHistory, MonitoringMode, SellAlert } from '../types';
+import type { AgentSettings, AgentState, ChartRange, MarketHistory, MonitoringMode, SignalAlert } from '../types';
 
 export function useAgent() {
   const [state, setState] = useState<AgentState | null>(null);
   const [connected, setConnected] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [liveAlert, setLiveAlert] = useState<SellAlert | null>(null);
+  const [liveAlert, setLiveAlert] = useState<SignalAlert | null>(null);
 
   useEffect(() => {
     let mounted = true;

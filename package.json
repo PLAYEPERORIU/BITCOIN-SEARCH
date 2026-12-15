@@ -2,7 +2,7 @@
   "name": "bitcoin-search",
   "version": "1.0.0",
   "private": true,
-  "description": "Background Bitcoin market monitoring with CoinMarketCap and NVIDIA Nemotron sell signals.",
+  "description": "Background Bitcoin monitoring with keyless CoinMarketCap data and NVIDIA Nemotron BUY and SELL signals.",
   "type": "module",
   "engines": {
     "node": ">=20.0.0"

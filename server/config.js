@@ -51,8 +51,9 @@ export const config = {
     demoFallback: boolean(process.env.DEMO_FALLBACK, !process.env.NODE_ENV),
   },
   defaults: {
+    buyThreshold: Math.max(50, Math.min(95, integer(process.env.BUY_SCORE_THRESHOLD, 75))),
     sellThreshold: Math.max(50, Math.min(95, integer(process.env.SELL_SCORE_THRESHOLD, 75))),
-    confirmationsRequired: Math.max(1, Math.min(5, integer(process.env.SELL_CONFIRMATIONS_REQUIRED, 2))),
+    confirmationsRequired: Math.max(1, Math.min(5, integer(process.env.SIGNAL_CONFIRMATIONS_REQUIRED ?? process.env.SELL_CONFIRMATIONS_REQUIRED, 2))),
     cooldownMinutes: Math.max(1, Math.min(180, integer(process.env.ALERT_COOLDOWN_MINUTES, 15))),
     riskProfile: ['protective', 'balanced', 'patient'].includes(requestedRisk) ? requestedRisk : 'balanced',
   },
